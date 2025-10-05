@@ -115,6 +115,13 @@ class task:
     prevent_duplicates: int = 1  # prevent duplicate messages
     auto_schedule: str = ""  # cron-like schedule string
     schedule_enabled: int = 0  # whether scheduling is active
+    # Text transform settings
+    text_transform_mode: str = ""  # none|prepend|append|replace|find_replace
+    text_prepend: str = ""
+    text_append: str = ""
+    text_replace: str = ""
+    text_find: str = ""
+    text_replace_with: str = ""
 
 @dataclass
 class BlacklistEntry:
@@ -228,7 +235,13 @@ class Store:
                     max_edit_time INTEGER DEFAULT 0,
                     prevent_duplicates INTEGER DEFAULT 1,
                     auto_schedule TEXT DEFAULT '',
-                    schedule_enabled INTEGER DEFAULT 0
+                schedule_enabled INTEGER DEFAULT 0,
+                text_transform_mode TEXT DEFAULT '',
+                text_prepend TEXT DEFAULT '',
+                text_append TEXT DEFAULT '',
+                text_replace TEXT DEFAULT '',
+                text_find TEXT DEFAULT '',
+                text_replace_with TEXT DEFAULT ''
                 )
                 """
             )
@@ -268,6 +281,30 @@ class Store:
                 pass
             try:
                 con.execute("ALTER TABLE tasks ADD COLUMN schedule_enabled INTEGER DEFAULT 0")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_transform_mode TEXT DEFAULT ''")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_prepend TEXT DEFAULT ''")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_append TEXT DEFAULT ''")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_replace TEXT DEFAULT ''")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_find TEXT DEFAULT ''")
+            except:
+                pass
+            try:
+                con.execute("ALTER TABLE tasks ADD COLUMN text_replace_with TEXT DEFAULT ''")
             except:
                 pass
             
@@ -316,10 +353,12 @@ class Store:
                 """
                 INSERT INTO tasks (id,user_id,name,source_chat_id,destination_chat_id,keywords,exclude_keywords,
                     forward_media,forward_replies,forward_forwards,delay_seconds,enabled,created_at,last_used,message_count,
-                    blacklist_keywords,whitelist_keywords,blacklist_users,whitelist_users,max_edit_time,prevent_duplicates,auto_schedule,schedule_enabled)
+                    blacklist_keywords,whitelist_keywords,blacklist_users,whitelist_users,max_edit_time,prevent_duplicates,auto_schedule,schedule_enabled,
+                    text_transform_mode,text_prepend,text_append,text_replace,text_find,text_replace_with)
                 VALUES (:id,:user_id,:name,:source_chat_id,:destination_chat_id,:keywords,:exclude_keywords,
                     :forward_media,:forward_replies,:forward_forwards,:delay_seconds,:enabled,:created_at,:last_used,:message_count,
-                    :blacklist_keywords,:whitelist_keywords,:blacklist_users,:whitelist_users,:max_edit_time,:prevent_duplicates,:auto_schedule,:schedule_enabled)
+                    :blacklist_keywords,:whitelist_keywords,:blacklist_users,:whitelist_users,:max_edit_time,:prevent_duplicates,:auto_schedule,:schedule_enabled,
+                    :text_transform_mode,:text_prepend,:text_append,:text_replace,:text_find,:text_replace_with)
                 ON CONFLICT(id) DO UPDATE SET
                     user_id=excluded.user_id,
                     name=excluded.name,
@@ -339,7 +378,13 @@ class Store:
                     max_edit_time=excluded.max_edit_time,
                     prevent_duplicates=excluded.prevent_duplicates,
                     auto_schedule=excluded.auto_schedule,
-                    schedule_enabled=excluded.schedule_enabled
+                    schedule_enabled=excluded.schedule_enabled,
+                    text_transform_mode=excluded.text_transform_mode,
+                    text_prepend=excluded.text_prepend,
+                    text_append=excluded.text_append,
+                    text_replace=excluded.text_replace,
+                    text_find=excluded.text_find,
+                    text_replace_with=excluded.text_replace_with
                 """,
                 asdict(r),
             )
@@ -368,7 +413,8 @@ class Store:
             "id","user_id","name","source_chat_id","destination_chat_id","keywords","exclude_keywords",
             "forward_media","forward_replies","forward_forwards","delay_seconds","enabled",
             "created_at","last_used","message_count","blacklist_keywords","whitelist_keywords",
-            "blacklist_users","whitelist_users","max_edit_time","prevent_duplicates","auto_schedule","schedule_enabled"
+            "blacklist_users","whitelist_users","max_edit_time","prevent_duplicates","auto_schedule","schedule_enabled",
+            "text_transform_mode","text_prepend","text_append","text_replace","text_find","text_replace_with"
         ]
         out: List[task] = []
         for row in rows:
@@ -392,6 +438,12 @@ class Store:
             d.setdefault("prevent_duplicates", 1)
             d.setdefault("auto_schedule", "")
             d.setdefault("schedule_enabled", 0)
+        d.setdefault("text_transform_mode", "")
+        d.setdefault("text_prepend", "")
+        d.setdefault("text_append", "")
+        d.setdefault("text_replace", "")
+        d.setdefault("text_find", "")
+        d.setdefault("text_replace_with", "")
             
             # Convert to proper types
             d["max_edit_time"] = int(d["max_edit_time"])
@@ -610,8 +662,27 @@ class Store:
                     d["forward_replies"] = int(d["forward_replies"]) 
                     d["forward_forwards"] = int(d["forward_forwards"]) 
                     d["delay_seconds"] = int(d["delay_seconds"]) 
-                    d["enabled"] = int(d["forward_forwards"]) 
+                    # Correct previously incorrect mapping for enabled
+                    try:
+                        d["enabled"] = int(d.get("enabled", 1)) 
+                    except Exception:
+                        d["enabled"] = 1
                     d["message_count"] = int(d["message_count"]) 
+                    # Defaults for newly added fields
+                    d.setdefault("blacklist_keywords", "")
+                    d.setdefault("whitelist_keywords", "")
+                    d.setdefault("blacklist_users", "")
+                    d.setdefault("whitelist_users", "")
+                    d.setdefault("max_edit_time", 0)
+                    d.setdefault("prevent_duplicates", 1)
+                    d.setdefault("auto_schedule", "")
+                    d.setdefault("schedule_enabled", 0)
+                    d.setdefault("text_transform_mode", "")
+                    d.setdefault("text_prepend", "")
+                    d.setdefault("text_append", "")
+                    d.setdefault("text_replace", "")
+                    d.setdefault("text_find", "")
+                    d.setdefault("text_replace_with", "")
                     out.append(task(**d))
                 return out
         except Exception as e:
@@ -1039,12 +1110,33 @@ class Engine:
                 
                 try:
                     message_sent = False
+                    
+                    def apply_text_transform(original_text: Optional[str], rule: task) -> Optional[str]:
+                        if original_text is None:
+                            original_text = ""
+                        mode = (rule.text_transform_mode or "").strip().lower()
+                        if not mode or mode == "none":
+                            return original_text
+                        if mode == "prepend":
+                            return f"{rule.text_prepend or ''}{original_text}"
+                        if mode == "append":
+                            return f"{original_text}{rule.text_append or ''}"
+                        if mode == "replace":
+                            return rule.text_replace or ""
+                        if mode == "find_replace":
+                            find_str = rule.text_find or ""
+                            replace_with = rule.text_replace_with or ""
+                            if find_str:
+                                return (original_text or "").replace(find_str, replace_with)
+                            return original_text
+                        return original_text
                     # Handle different message types
                     if ev.message.media:
                         # Check if this is a link preview (webpage media)
                         if hasattr(ev.message.media, 'webpage') and ev.message.media.webpage:
                             # Link preview - send as text message only
                             message_text = ev.message.message or ""
+                            message_text = apply_text_transform(message_text, r)
                             # The URL is already in the message text, so just send the text
                             if message_text.strip():
                                 await client.send_message(r.destination_chat_id, message_text)
@@ -1058,10 +1150,12 @@ class Engine:
                                 continue
                         elif ev.message.photo:
                             # Photo
+                            caption_text = ev.message.message if ev.message.message else None
+                            caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                             await client.send_file(
                                 r.destination_chat_id,
                                 ev.message.media,
-                                caption=ev.message.message if ev.message.message else None
+                                caption=caption_text
                             )
                             # Record API call for rate limiting
                             if api_rate_key in self.api_rate_limits:
@@ -1069,10 +1163,12 @@ class Engine:
                             message_sent = True
                         elif ev.message.video:
                             # Video
+                            caption_text = ev.message.message if ev.message.message else None
+                            caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                             await client.send_file(
                                 r.destination_chat_id,
                                 ev.message.media,
-                                caption=ev.message.message if ev.message.message else None
+                                caption=caption_text
                             )
                             # Record API call for rate limiting
                             if api_rate_key in self.api_rate_limits:
@@ -1080,10 +1176,12 @@ class Engine:
                             message_sent = True
                         elif ev.message.document:
                             # Document/File
+                            caption_text = ev.message.message if ev.message.message else None
+                            caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                             await client.send_file(
                                 r.destination_chat_id,
                                 ev.message.media,
-                                caption=ev.message.message if ev.message.message else None
+                                caption=caption_text
                             )
                             # Record API call for rate limiting
                             if api_rate_key in self.api_rate_limits:
@@ -1091,10 +1189,12 @@ class Engine:
                             message_sent = True
                         elif ev.message.audio:
                             # Audio
+                            caption_text = ev.message.message if ev.message.message else None
+                            caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                             await client.send_file(
                                 r.destination_chat_id,
                                 ev.message.media,
-                                caption=ev.message.message if ev.message.message else None
+                                caption=caption_text
                             )
                             # Record API call for rate limiting
                             if api_rate_key in self.api_rate_limits:
@@ -1102,10 +1202,12 @@ class Engine:
                             message_sent = True
                         elif ev.message.voice:
                             # Voice message
+                            caption_text = ev.message.message if ev.message.message else None
+                            caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                             await client.send_file(
                                 r.destination_chat_id,
                                 ev.message.media,
-                                caption=ev.message.message if ev.message.message else None
+                                caption=caption_text
                             )
                             # Record API call for rate limiting
                             if api_rate_key in self.api_rate_limits:
@@ -1113,10 +1215,12 @@ class Engine:
                         else:
                             # Other media types - try to send as file, fallback to text
                             try:
+                                caption_text = ev.message.message if ev.message.message else None
+                                caption_text = apply_text_transform(caption_text, r) if caption_text is not None else None
                                 await client.send_file(
                                     r.destination_chat_id,
                                     ev.message.media,
-                                    caption=ev.message.message if ev.message.message else None
+                                    caption=caption_text
                                 )
                                 # Record API call for rate limiting
                                 if api_rate_key in self.api_rate_limits:
@@ -1126,7 +1230,8 @@ class Engine:
                                 log.warning(f"Failed to send media as file, trying as text: {media_error}")
                                 # Fallback: send as text message
                                 if ev.message.message:
-                                    await client.send_message(r.destination_chat_id, ev.message.message)
+                                    text_msg = apply_text_transform(ev.message.message, r)
+                                    await client.send_message(r.destination_chat_id, text_msg)
                                     log.info(f"✅ Successfully sent media as text fallback using task {r.id}")
                                     # Record API call for rate limiting
                                     if api_rate_key in self.api_rate_limits:
@@ -1143,7 +1248,11 @@ class Engine:
                     else:
                         # Text-only message
                         if ev.message.message:
-                            await client.send_message(r.destination_chat_id, ev.message.message)
+                            text_msg = apply_text_transform(ev.message.message, r)
+                            if (text_msg or "").strip():
+                                await client.send_message(r.destination_chat_id, text_msg)
+                            else:
+                                log.info(f"Transformed text became empty for task {r.id}; skipping send")
                             log.info(f"✅ Successfully copied text message using task {r.id}")
                             # Always record forwarding and API timestamps. Even though no
                             # limits are enforced, these metrics may be useful for
@@ -1521,6 +1630,16 @@ class taskBuilder:
         blacklist_users_icon = "🚷" if not data.get("blacklist_users", "") else "✅"
         whitelist_users_icon = "🟢" if not data.get("whitelist_users", "") else "✅"
         
+        # Text transform state
+        transform_mode = data.get("text_transform_mode", "") or "none"
+        transform_label = {
+            "none": "No Transform",
+            "prepend": "Prepend",
+            "append": "Append",
+            "replace": "Replace All",
+            "find_replace": "Find & Replace",
+        }.get(transform_mode, "No Transform")
+
         return InlineKeyboardMarkup([
             [InlineKeyboardButton(f"{reply_icon} Forward Replies", callback_data="task_replies_1"), 
              InlineKeyboardButton(f"{no_reply_icon} No Replies", callback_data="task_replies_0")],
@@ -1534,6 +1653,7 @@ class taskBuilder:
              InlineKeyboardButton(f"{whitelist_kw_icon} Whitelist Keywords", callback_data="task_whitelist_keywords")],
             [InlineKeyboardButton(f"{blacklist_users_icon} Blacklist Users", callback_data="task_blacklist_users"),
              InlineKeyboardButton(f"{whitelist_users_icon} Whitelist Users", callback_data="task_whitelist_users")],
+            [InlineKeyboardButton(f"✍️ Text Transform: {transform_label}", callback_data="task_text_transform")],
             [InlineKeyboardButton("⚙️ Advanced Settings", callback_data="task_advanced"),
              InlineKeyboardButton("💾 Save task", callback_data="task_save")]
         ])
@@ -1673,6 +1793,64 @@ class taskBuilder:
             message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
             kb = self._get_options_keyboard(task_data)
             return message, kb
+
+        elif step == "text_transform_mode":
+            valid = {"none", "prepend", "append", "replace", "find_replace"}
+            val = text.strip().lower()
+            if val not in valid:
+                return "Please send one of: none, prepend, append, replace, find_replace", None
+            task_data["data"]["text_transform_mode"] = "" if val == "none" else val
+            # Ask for details if needed
+            if val == "prepend":
+                task_data["step"] = "text_prepend"
+                return "Send text to prepend (will be added before message text):", None
+            if val == "append":
+                task_data["step"] = "text_append"
+                return "Send text to append (will be added after message text):", None
+            if val == "replace":
+                task_data["step"] = "text_replace"
+                return "Send whole replacement text (will replace original entirely):", None
+            if val == "find_replace":
+                task_data["step"] = "text_find"
+                return "Send the substring to find (case-sensitive):", None
+            # none -> back to options
+            task_data["step"] = "options"
+            message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
+            kb = self._get_options_keyboard(task_data)
+            return message, kb
+
+        elif step == "text_prepend":
+            task_data["data"]["text_prepend"] = text
+            task_data["step"] = "options"
+            message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
+            kb = self._get_options_keyboard(task_data)
+            return message, kb
+
+        elif step == "text_append":
+            task_data["data"]["text_append"] = text
+            task_data["step"] = "options"
+            message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
+            kb = self._get_options_keyboard(task_data)
+            return message, kb
+
+        elif step == "text_replace":
+            task_data["data"]["text_replace"] = text
+            task_data["step"] = "options"
+            message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
+            kb = self._get_options_keyboard(task_data)
+            return message, kb
+
+        elif step == "text_find":
+            task_data["data"]["text_find"] = text
+            task_data["step"] = "text_replace_with"
+            return "Send the replacement text (what the found substring will be replaced with):", None
+
+        elif step == "text_replace_with":
+            task_data["data"]["text_replace_with"] = text
+            task_data["step"] = "options"
+            message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
+            kb = self._get_options_keyboard(task_data)
+            return message, kb
         
         elif step == "max_edit_time":
             try:
@@ -1762,6 +1940,22 @@ class taskBuilder:
             ])
             return "⚙️ **Advanced Settings**\n\nConfigure advanced task behavior:", kb
         
+        elif callback_data == "task_max_edit_time":
+            task_data["step"] = "max_edit_time"
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back to Options", callback_data="task_back_to_options")]])
+            return "Enter maximum edit time in seconds (0 for unlimited):", kb
+        
+        elif callback_data == "task_prevent_duplicates":
+            current = int(task_data["data"].get("prevent_duplicates", 1))
+            task_data["data"]["prevent_duplicates"] = 0 if current else 1
+            kb = self._get_advanced_keyboard()
+            return f"Prevent duplicates set to: {'ON' if task_data['data']['prevent_duplicates'] else 'OFF'}", kb
+        
+        elif callback_data == "task_auto_schedule":
+            task_data["step"] = "auto_schedule"
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back to Options", callback_data="task_back_to_options")]])
+            return "Send cron-like schedule expression (e.g., '0 9 * * *') or leave empty to clear:", kb
+        
         elif callback_data == "task_save":
             result = await self._save_task(user_id)
             return result, None
@@ -1770,6 +1964,11 @@ class taskBuilder:
             message = f"**Destination set to:** `{task_data['data']['destination_chat_id']}` (ID: `{task_data['data']['destination_chat_id']}`)\n\n**Now configure the copying options:**"
             kb = self._get_options_keyboard(task_data)
             return message, kb
+        
+        elif callback_data == "task_text_transform":
+            task_data["step"] = "text_transform_mode"
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back to Options", callback_data="task_back_to_options")]])
+            return "Choose text transform mode: send one of 'none', 'prepend', 'append', 'replace', 'find_replace'", kb
         
         return "Unknown option.", None
     
@@ -1800,6 +1999,16 @@ class taskBuilder:
         # Blacklist/Whitelist users state
         blacklist_users_icon = "🚷" if not data.get("blacklist_users", "") else "✅"
         whitelist_users_icon = "🟢" if not data.get("whitelist_users", "") else "✅"
+
+        # Text transform state
+        transform_mode = data.get("text_transform_mode", "") or "none"
+        transform_label = {
+            "none": "No Transform",
+            "prepend": "Prepend",
+            "append": "Append",
+            "replace": "Replace All",
+            "find_replace": "Find & Replace",
+        }.get(transform_mode, "No Transform")
         
         return InlineKeyboardMarkup([
             [InlineKeyboardButton(f"{reply_icon} Forward Replies", callback_data="task_replies_1"), 
@@ -1814,6 +2023,7 @@ class taskBuilder:
              InlineKeyboardButton(f"{whitelist_kw_icon} Whitelist Keywords", callback_data="task_whitelist_keywords")],
             [InlineKeyboardButton(f"{blacklist_users_icon} Blacklist Users", callback_data="task_blacklist_users"),
              InlineKeyboardButton(f"{whitelist_users_icon} Whitelist Users", callback_data="task_whitelist_users")],
+            [InlineKeyboardButton(f"✍️ Text Transform: {transform_label}", callback_data="task_text_transform")],
             [InlineKeyboardButton("⚙️ Advanced Settings", callback_data="task_advanced"),
              InlineKeyboardButton("💾 Save task", callback_data="task_save")]
         ])
@@ -1872,7 +2082,13 @@ class taskBuilder:
             max_edit_time=task_data.get("max_edit_time", 0),
             prevent_duplicates=task_data.get("prevent_duplicates", 1),
             auto_schedule=task_data.get("auto_schedule", ""),
-            schedule_enabled=task_data.get("schedule_enabled", 0)
+            schedule_enabled=task_data.get("schedule_enabled", 0),
+            text_transform_mode=task_data.get("text_transform_mode", ""),
+            text_prepend=task_data.get("text_prepend", ""),
+            text_append=task_data.get("text_append", ""),
+            text_replace=task_data.get("text_replace", ""),
+            text_find=task_data.get("text_find", ""),
+            text_replace_with=task_data.get("text_replace_with", "")
         )
         
         print(f"DEBUG: Created task object: {new_task}")
@@ -1925,6 +2141,16 @@ class taskBuilder:
                 success_msg += f"**⏱️ Max Edit Time:** {new_task.max_edit_time}s\n"
             if new_task.auto_schedule:
                 success_msg += f"**⏰ Auto Schedule:** {new_task.auto_schedule}\n"
+            if new_task.text_transform_mode:
+                mode = new_task.text_transform_mode
+                if mode == "prepend":
+                    success_msg += f"**✍️ Text Transform:** Prepend → {new_task.text_prepend[:40]}\n"
+                elif mode == "append":
+                    success_msg += f"**✍️ Text Transform:** Append → {new_task.text_append[:40]}\n"
+                elif mode == "replace":
+                    success_msg += f"**✍️ Text Transform:** Replace All\n"
+                elif mode == "find_replace":
+                    success_msg += f"**✍️ Text Transform:** Find '{new_task.text_find[:20]}' → '{new_task.text_replace_with[:20]}'\n"
             
             # Add immediate status info
             success_msg += f"\n**🚀 Status:** task is now ACTIVE and monitoring source chat {new_task.source_chat_id}\n"
