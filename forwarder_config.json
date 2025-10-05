@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "name": "Example Rule",
+      "source_chat": "@source_channel",
+      "destination_chat": "@destination_channel",
+      "keywords": [
+        "keyword1",
+        "keyword2"
+      ],
+      "enabled": true
+    }
+  ]
+}
